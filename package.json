@@ -1,0 +1,29 @@
+{
+  "name": "weiter-proxy",
+  "version": "1.0.0",
+  "description": "Weiter AI backend for German language learning.",
+  "main": "server.js",
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "dev": "node --env-file-if-exists=.env --watch server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "morgan": "^1.10.0",
+    "zod": "^3.23.8",
+    "firebase-admin": "^13.0.0",
+    "express-rate-limit": "^7.5.0"
+  },
+  "keywords": [
+    "weiter",
+    "gemini",
+    "proxy",
+    "german-learning"
+  ],
+  "license": "MIT"
+}
