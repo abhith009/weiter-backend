@@ -64,7 +64,7 @@ const localTest = false;
 if (!localTest) {
   const projectId = process.env.FIREBASE_PROJECT_ID;
   if (!projectId) throw new Error('FIREBASE_PROJECT_ID required');
-  admin.initializeApp({ projectId });
+  admin.initializeApp({ projectId, ...(process.env.FIREBASE_DATABASE_URL ? {databaseURL: process.env.FIREBASE_DATABASE_URL} : {}) });
 }
 async function authenticate(req, res, next) {
   if (localTest) return next();
@@ -73,6 +73,7 @@ async function authenticate(req, res, next) {
     if (!token) return res.status(401).json({error: 'authentication_required'});
     const identity = await admin.auth().verifyIdToken(token);
     req.uid = identity.uid;
+    req.anonymous = identity.firebase?.sign_in_provider === 'anonymous';
     // Use only the verified profile name, never email or a client-supplied identity.
     const displayName = typeof identity.name === 'string'
       ? identity.name.replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim()
@@ -176,6 +177,9 @@ Latest user message: ${JSON.stringify(body.userMessage)}`;
     return res.status(502).json({ error: 'AI upstream failed' });
   }
 });
+
+import { installStrangers } from './strangers.js';
+installStrangers(app, authenticate, admin, providers, callProvider);
 
 // 404 for everything else
 app.use((req, res) => {
@@ -288,7 +292,7 @@ const speakingOutput = z.object({ reply: nonempty });
 
 const sabhiOutput = z.object({ reply: nonempty.max(3500), translation: nonempty.max(6000), language: z.enum(['en','de']), teachingLanguage: z.enum(['en','de']), mode: z.enum(['teaching','conversation']) });
 
-async function callProvider(p, prompt, writing, bilingual = false) {
+async function callProvider(p, prompt, writing, bilingual = false, schema = null) {
   const gemini = p.name === 'Gemini';
   const url = gemini
     ? `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(p.model)}:generateContent`
@@ -315,7 +319,7 @@ async function callProvider(p, prompt, writing, bilingual = false) {
   if (typeof raw !== 'string') throw new Error('Missing response');
   if (gemini ? data.candidates?.[0]?.finishReason === 'MAX_TOKENS' : data.choices?.[0]?.finish_reason === 'length') throw new Error('Truncated response');
   const parsed = JSON.parse(raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''));
-  return (bilingual ? sabhiOutput : writing ? writingOutput : speakingOutput).parse(parsed);
+  return (schema || (bilingual ? sabhiOutput : writing ? writingOutput : speakingOutput)).parse(parsed);
 }
 async function callAI(prompt, writing, bilingual = false) {
   for (const p of providers) {
