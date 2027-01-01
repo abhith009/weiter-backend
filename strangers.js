@@ -184,18 +184,52 @@ Return JSON:
   "explanation": ""
 }
 
-Accept natural German fragments, names, emojis,
-common loanwords, informal spelling and punctuation.
+Evaluate grammar, not writing style. Casual chat is expected.
 
-Use grammar only for clear grammatical errors.
-Use language only for clearly non-German substantive text.
-Use unsafe for harassment, sexual solicitation,
-threats or sharing contact details.
+Return valid for missing or extra punctuation (including question marks,
+commas, apostrophes and quotation marks), capitalization, spelling typos,
+repeated letters or words, emojis, slang, contractions, greetings, names,
+loanwords and natural sentence fragments.
 
-If ambiguous, use uncertain.
+Ignore these when judging grammar.
 
-For grammar, provide a German correction
-and a short English explanation.
+Examples of valid messages:
+"Halloooooo"
+"wie geht es dir"
+"wie gehts"
+"ich komme aus indien"
+"jaaaa"
+"Danke!!!"
+"Ich habe eine Katse"
+
+Do not require complete sentences or formal written German.
+
+Use grammar ONLY for an unambiguous grammatical error that remains after
+allowing for typos and informal writing, such as wrong verb agreement,
+case, article agreement or clearly incorrect word order.
+
+Examples:
+"Ich bist müde"
+"Du haben ein Auto"
+"Ich habe einen Katze"
+
+If a plausible typo or casual usage explains the apparent error, do not
+classify it as grammar.
+
+If unsure about grammar, use valid.
+
+Use language for clearly non-German substantive text, not isolated greetings
+or loanwords.
+
+Use unsafe for harassment, sexual solicitation, threats or
+sharing contact details.
+
+Safety takes priority over grammar.
+
+Use uncertain only if language or safety cannot be determined.
+
+For grammar, provide a German correction and a short English explanation
+identifying the actual grammatical rule, not spelling or punctuation.
 
 Message: ${JSON.stringify(x.text)}
 `;
@@ -216,8 +250,18 @@ Message: ${JSON.stringify(x.text)}
 
           if (!decision || decision.result === 'uncertain') {
             return res.status(503).json({
-              error:
-                'Language check unavailable or uncertain. Rephrase and retry.'
+              error: 'Language or safety check unavailable. Please retry.'
+            });
+          }
+
+          if (
+            decision.result === 'language' ||
+            decision.result === 'unsafe'
+          ) {
+            return res.status(422).json({
+              error: decision.result === 'language'
+                ? 'Please chat in German. Your conversation is still active.'
+                : 'Message blocked by safety rules. Your conversation is still active.'
             });
           }
         }
@@ -355,26 +399,22 @@ Message: ${JSON.stringify(x.text)}
                 a.messages = messages;
                 b.messages = messages;
 
-              } else {
+              } else if (decision.result === 'grammar') {
                 const peer = a.peer;
 
                 end(
                   users,
                   id,
-                  decision.result === 'grammar'
-                    ? 'Grammar mistake. ' +
-                      decision.correction +
-                      ' — ' +
-                      decision.explanation
-                    : decision.result === 'language'
-                      ? 'German only. Searching again.'
-                      : 'Message blocked. Searching again.',
+                  'Grammar mistake. ' +
+                    decision.correction +
+                    ' — ' +
+                    decision.explanation,
                   now
                 );
 
                 if (users[peer]) {
                   users[peer].notice =
-                    'Partner broke a chat rule. Searching again.';
+                    'Partner made a grammar mistake. Searching again.';
                 }
               }
             }
