@@ -5,6 +5,7 @@ import admin from 'firebase-admin';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import process from 'node:process';
+import { installWordLookup } from './word_lookup.js';
 
 // ─────────────────────────────────────────────────────────────────────
 // Input validation (zod)
@@ -180,6 +181,8 @@ Latest user message: ${JSON.stringify(body.userMessage)}`;
 
 import { installStrangers } from './strangers.js';
 installStrangers(app, authenticate, admin, providers, callProvider);
+
+installWordLookup(app, authenticate, limiter, globalLimiter, providers, callProvider);
 
 // 404 for everything else
 app.use((req, res) => {
